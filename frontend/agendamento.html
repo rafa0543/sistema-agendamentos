@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agendamento de Consultas - Sistema de Agendamento</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: linear-gradient(to bottom, #d0e8f2, #0077b6); /* Degradê azul */
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .form-card {
+      background: white;
+      max-width: 600px;
+      width: 100%;
+      padding: 32px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h2 {
+      color: #0077b6;
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 24px;
+    }
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      color: #333;
+      font-weight: 500;
+      width: 100%;
+    }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      background-color: #f1f9ff;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: #0077b6;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 16px;
+      font-weight: 500;
+      margin-top: 24px;
+      cursor: pointer;
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+    button:hover {
+      background: #005f8c;
+      transform: scale(1.03);
+    }
+    .info {
+      margin-top: 20px;
+      padding: 10px;
+      background: #f9f9f9;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      width: 100%;
+    }
+    .info h4 {
+      margin-top: 0;
+      color: #0077b6;
+    }
+    .info p {
+      margin: 5px 0;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-card">
+    <h2>Agendamento de Consultas</h2>
+    <form id="formConsulta">
+      <label for="paciente">Paciente</label>
+      <input type="text" id="paciente" placeholder="Digite o nome do paciente" required />
+
+      <div id="pacienteInfo" class="info" style="display:none;">
+        <h4>Dados do Paciente:</h4>
+        <p><strong>Nome:</strong> <span id="pacienteNome"></span></p>
+        <p><strong>Email:</strong> <span id="pacienteEmail"></span></p>
+        <p><strong>Telefone:</strong> <span id="pacienteTelefone"></span></p>
+      </div>
+
+      <label for="medico">Médico</label>
+      <select id="medico" required>
+        <option value="">Selecione o médico</option>
+      </select>
+
+      <label for="dataHora">Data e Hora</label>
+      <input type="datetime-local" id="dataHora" required />
+
+      <button type="submit">Agendar Consulta</button>
+    </form>
+  </div>
+
+  <script>
+    let pacienteId = null;
+
+    async function carregarMedicos() {
+      const res = await fetch('http://localhost:3000/medicos');
+      if (res.ok) {
+        const medicos = await res.json();
+        const medicoSelect = document.getElementById('medico');
+        medicoSelect.innerHTML = '<option value="">Selecione o médico</option>';
+        medicos.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = `${m.nome} (${m.especialidade})`;
+          medicoSelect.appendChild(opt);
+        });
+      } else {
+        alert('Erro ao carregar médicos');
+      }
+    }
+
+    document.getElementById('paciente').addEventListener('input', async function() {
+      const nome = this.value.trim().toLowerCase();
+      if (nome.length < 3) return;
+
+      try {
+        const res = await fetch(`http://localhost:3000/pacientes?nome=${nome}`);
+        if (res.ok) {
+          const pacientes = await res.json();
+          const pacienteInfo = document.getElementById('pacienteInfo');
+          const pacienteNome = document.getElementById('pacienteNome');
+          const pacienteEmail = document.getElementById('pacienteEmail');
+          const pacienteTelefone = document.getElementById('pacienteTelefone');
+
+          if (pacientes.length > 0) {
+            pacienteInfo.style.display = 'block';
+            const paciente = pacientes[0];
+            pacienteId = paciente.id;
+            pacienteNome.textContent = paciente.nome;
+            pacienteEmail.textContent = paciente.email || 'Não informado';
+            pacienteTelefone.textContent = paciente.telefone || 'Não informado';
+          } else {
+            pacienteInfo.style.display = 'none';
+            pacienteId = null;
+          }
+        } else {
+          alert('Erro ao carregar pacientes');
+        }
+      } catch {
+        alert('Erro ao carregar pacientes');
+      }
+    });
+
+    document.getElementById('formConsulta').addEventListener('submit', async e => {
+      e.preventDefault();
+
+      if (!pacienteId) {
+        alert('Por favor, selecione um paciente válido.');
+        return;
+      }
+
+      const medicoId = document.getElementById('medico').value;
+      const dataHora = document.getElementById('dataHora').value;
+
+      if (!medicoId || !dataHora) {
+        alert('Preencha todos os campos.');
+        return;
+      }
+
+      const formattedDataHora = new Date(dataHora).toISOString().slice(0, 19).replace('T', ' ');
+
+      const response = await fetch('http://localhost:3000/consultas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pacienteId, medicoId, dataHora: formattedDataHora }),
+      });
+
+      const data = await response.json();
+      if (response.ok) {
+        alert('Consulta agendada com sucesso!');
+        window.location.href = 'dashboard.html';
+      } else {
+        alert('Erro ao agendar consulta: ' + data.message);
+      }
+    });
+
+    carregarMedicos();
+  </script>
+</body>
+</html>

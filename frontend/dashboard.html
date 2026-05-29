@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Sistema de Agendamento</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: linear-gradient(to bottom, #d0e8f2, #0077b6);
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background: #0077b6;
+      color: white;
+      padding: 20px;
+      text-align: center;
+      font-size: 1.7em;
+      font-weight: 500;
+      border-bottom: 4px solid #005f8c;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    nav {
+      background: #005f8c;
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      padding: 15px;
+    }
+
+    nav a {
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1.1em;
+      transition: color 0.3s ease;
+    }
+
+    nav a:hover {
+      color: #d0e8f2;
+    }
+
+    main {
+      padding: 40px;
+      max-width: 1200px;
+      margin: 20px auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    h2 {
+      text-align: center;
+      color: #0077b6;
+      font-size: 2em;
+      margin-bottom: 20px;
+    }
+
+    p {
+      text-align: center;
+      font-size: 1.1em;
+      color: #4e4e4e;
+      margin-bottom: 40px;
+    }
+
+    h3 {
+      font-size: 1.6em;
+      color: #005f8c;
+      margin-bottom: 20px;
+    }
+
+    .consulta {
+      padding: 15px;
+      margin: 15px 0;
+      background: #f0f8ff;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.1em;
+      color: #333;
+    }
+
+    .consulta span {
+      flex: 1;
+    }
+
+    .consulta button {
+      background: #e74c3c; /* Vermelho para ação de exclusão */
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1em;
+      transition: background 0.3s ease;
+    }
+
+    .consulta button:hover {
+      background: #c0392b; /* Vermelho mais escuro no hover */
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Sistema de Agendamento</h1></header>
+
+  <nav>
+    <a href="cadastroPaciente.html">Cadastro de Pacientes</a>
+    <a href="cadastroMedico.html">Cadastro de Médicos</a>
+    <a href="agendamento.html">Agendamento</a>
+    <a href="index.html">Sair</a>
+  </nav>
+
+  <main>
+    <h2>Bem-vindo ao Sistema de Agendamento</h2>
+    <p>Use o menu para navegar pelo sistema e gerenciar as consultas.</p>
+
+    <h3>Consultas Agendadas</h3>
+    <div id="consultasContainer"></div>
+    <p id="mensagemNenhumaConsulta" style="display:none;">Não há consultas agendadas.</p>
+  </main>
+
+  <script>
+    async function carregarConsultas() {
+      try {
+        const res = await fetch('http://localhost:3000/consultas');
+        if (res.ok) {
+          const consultas = await res.json();
+
+          const container = document.getElementById('consultasContainer');
+          const mensagem = document.getElementById('mensagemNenhumaConsulta');
+          container.innerHTML = '';
+
+          if (consultas.length === 0) {
+            mensagem.style.display = 'block';
+          } else {
+            mensagem.style.display = 'none';
+
+            consultas.forEach(consulta => {
+              const consultaDiv = document.createElement('div');
+              consultaDiv.classList.add('consulta');
+              consultaDiv.innerHTML = `
+                <span>
+                  <strong>Paciente:</strong> ${consulta.paciente_nome} <br>
+                  <strong>Médico:</strong> ${consulta.medico_nome} <br>
+                  <strong>Data e Hora:</strong> ${new Date(consulta.data_hora).toLocaleString()}
+                </span>
+                <button onclick="excluirConsulta(${consulta.id})">Excluir</button>
+              `;
+              container.appendChild(consultaDiv);
+            });
+          }
+        } else {
+          console.error('Erro ao carregar consultas');
+        }
+      } catch (error) {
+        console.error('Erro na requisição:', error);
+      }
+    }
+
+    async function excluirConsulta(consultaId) {
+      try {
+        const res = await fetch(`http://localhost:3000/consultas/${consultaId}`, {
+          method: 'DELETE',
+        });
+
+        if (res.ok) {
+          alert('Consulta excluída com sucesso!');
+          carregarConsultas();
+        } else {
+          alert('Erro ao excluir a consulta');
+        }
+      } catch (error) {
+        alert('Erro na requisição ao excluir a consulta');
+        console.error(error);
+      }
+    }
+
+    window.onload = carregarConsultas;
+  </script>
+</body>
+</html>
