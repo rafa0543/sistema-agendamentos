@@ -1,0 +1,25 @@
+{
+  "name": "sistema-agendamento-medico-plus",
+  "version": "1.0.0",
+  "description": "Sistema de agendamento de consultas médicas com admin, status, histórico e agenda do dia",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "keywords": [
+    "node",
+    "express",
+    "mysql",
+    "agendamento",
+    "consultas"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "mysql2": "^3.14.1"
+  }
+}

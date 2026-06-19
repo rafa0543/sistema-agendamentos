@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script src="app.js"></script>
+  <script>protegerPagina();</script>
+  <script src="layout.js"></script>
+
+  <main>
+    <section class="hero-card">
+      <div>
+        <h2>Bem-vindo ao Sistema de Agendamento</h2>
+        <p>Agora o painel mostra resumo, filtros, sintomas, observações e status das consultas.</p>
+      </div>
+      <div class="mini-profile">
+        <span>Usuário logado</span>
+        <strong id="usuarioAtual"></strong>
+        <small id="perfilAtual"></small>
+      </div>
+    </section>
+
+    <section class="summary-grid" id="summaryGrid">
+      <div class="summary-card"><span>Consultas hoje</span><strong id="cardHoje">0</strong></div>
+      <div class="summary-card"><span>Agendadas</span><strong id="cardAgendadas">0</strong></div>
+      <div class="summary-card"><span>Realizadas</span><strong id="cardRealizadas">0</strong></div>
+      <div class="summary-card"><span>Canceladas/Faltas</span><strong id="cardPendencias">0</strong></div>
+      <div class="summary-card"><span>Pacientes</span><strong id="cardPacientes">0</strong></div>
+      <div class="summary-card"><span>Médicos</span><strong id="cardMedicos">0</strong></div>
+    </section>
+
+    <section class="quick-grid">
+      <a class="quick-card" href="cadastroPaciente.html">
+        <span>Pacientes</span>
+        <strong>Cadastro e histórico</strong>
+      </a>
+      <a class="quick-card" href="cadastroMedico.html">
+        <span>Médicos</span>
+        <strong>Profissionais e CRM</strong>
+      </a>
+      <a class="quick-card" href="agendamento.html">
+        <span>Consultas</span>
+        <strong>Novo agendamento</strong>
+      </a>
+      <a class="quick-card" href="agenda.html">
+        <span>Agenda</span>
+        <strong>Agenda do dia</strong>
+      </a>
+      <a class="quick-card admin-only" href="usuarios.html" style="display:none;">
+        <span>Acessos</span>
+        <strong>Usuários e funcionários</strong>
+      </a>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <div>
+          <h3>Consultas</h3>
+          <p>Filtre por data, status ou texto. Os cards exibem motivo, sintomas e observações.</p>
+        </div>
+        <button class="btn-small" onclick="carregarTudo()">Atualizar</button>
+      </div>
+
+      <div class="filter-grid">
+        <div>
+          <label for="filtroData">Data</label>
+          <input type="date" id="filtroData" />
+        </div>
+        <div>
+          <label for="filtroStatus">Status</label>
+          <select id="filtroStatus">
+            <option value="">Todos</option>
+            <option value="Agendada">Agendada</option>
+            <option value="Realizada">Realizada</option>
+            <option value="Cancelada">Cancelada</option>
+            <option value="Faltou">Faltou</option>
+          </select>
+        </div>
+        <div class="wide-filter">
+          <label for="filtroBusca">Buscar</label>
+          <input type="text" id="filtroBusca" placeholder="Paciente, médico, especialidade, motivo ou sintoma" />
+        </div>
+        <button onclick="carregarConsultas()">Filtrar</button>
+        <button class="btn-secondary" onclick="limparFiltros()">Limpar</button>
+      </div>
+
+      <div id="consultasContainer" class="consulta-list"></div>
+      <p id="mensagemNenhumaConsulta" class="empty-state" style="display:none;">Nenhuma consulta encontrada.</p>
+    </section>
+  </main>
+
+  <script>
+    const atual = usuarioLogado();
+    document.getElementById('usuarioAtual').textContent = atual?.usuario || '-';
+    document.getElementById('perfilAtual').textContent = perfilTexto(atual?.perfil);
+
+    if (isAdmin()) {
+      document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'block');
+    }
+
+    function montarQueryConsultas() {
+      const params = new URLSearchParams();
+      const data = document.getElementById('filtroData').value;
+      const status = document.getElementById('filtroStatus').value;
+      const busca = document.getElementById('filtroBusca').value.trim();
+
+      if (data) params.set('data', data);
+      if (status) params.set('status', status);
+      if (busca) params.set('busca', busca);
+
+      return params.toString();
+    }
+
+    async function carregarResumo() {
+      try {
+        const res = await apiFetch('/dashboard/resumo');
+        const resumo = await lerResposta(res);
+
+        document.getElementById('cardHoje').textContent = resumo.consultasHoje;
+        document.getElementById('cardAgendadas').textContent = resumo.status.Agendada || 0;
+        document.getElementById('cardRealizadas').textContent = resumo.status.Realizada || 0;
+        document.getElementById('cardPendencias').textContent = (resumo.status.Cancelada || 0) + (resumo.status.Faltou || 0);
+        document.getElementById('cardPacientes').textContent = resumo.pacientes;
+        document.getElementById('cardMedicos').textContent = resumo.medicos;
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function carregarConsultas() {
+      try {
+        const query = montarQueryConsultas();
+        const res = await apiFetch(`/consultas${query ? '?' + query : ''}`);
+        const consultas = await lerResposta(res);
+
+        const container = document.getElementById('consultasContainer');
+        const mensagem = document.getElementById('mensagemNenhumaConsulta');
+        container.innerHTML = '';
+
+        if (consultas.length === 0) {
+          mensagem.style.display = 'block';
+          return;
+        }
+
+        mensagem.style.display = 'none';
+        container.innerHTML = consultas.map(c => consultaCardHTML(c)).join('');
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function alterarStatusConsulta(id, status) {
+      const confirmado = await confirmarAcao(`Deseja alterar o status da consulta para "${status}"?`, 'Alterar status');
+      if (!confirmado) return;
+
+      try {
+        const res = await apiFetch(`/consultas/${id}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+
+        const data = await lerResposta(res);
+        mostrarMensagem(data.message, 'sucesso');
+        carregarTudo();
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    function limparFiltros() {
+      document.getElementById('filtroData').value = '';
+      document.getElementById('filtroStatus').value = '';
+      document.getElementById('filtroBusca').value = '';
+      carregarConsultas();
+    }
+
+    async function carregarTudo() {
+      await carregarResumo();
+      await carregarConsultas();
+    }
+
+    document.getElementById('filtroBusca').addEventListener('input', carregarConsultas);
+    document.getElementById('filtroData').addEventListener('change', carregarConsultas);
+    document.getElementById('filtroStatus').addEventListener('change', carregarConsultas);
+
+    carregarTudo();
+  </script>
+</body>
+</html>

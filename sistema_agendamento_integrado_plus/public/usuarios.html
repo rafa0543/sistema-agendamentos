@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usuários/Funcionários - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script src="app.js"></script>
+  <script>protegerAdmin();</script>
+  <script src="layout.js"></script>
+
+  <div class="container">
+    <div class="page-title">
+      <div>
+        <h2>Usuários e Funcionários</h2>
+        <p>Área restrita ao administrador. Funcionários comuns não conseguem criar novos acessos.</p>
+      </div>
+      <button class="btn-small" onclick="window.location.href='cadastroUsuario.html'">Novo Usuário</button>
+    </div>
+
+    <div class="info-box">
+      <strong>Regra de acesso:</strong> o primeiro usuário criado no sistema vira administrador. Depois disso, apenas administradores podem cadastrar, listar ou excluir usuários.
+    </div>
+
+    <div class="filter-row">
+      <div>
+        <label for="filtroUsuario">Buscar por login ou perfil</label>
+        <input type="text" id="filtroUsuario" placeholder="Ex.: recepcao, admin, funcionario" />
+      </div>
+      <button onclick="carregarUsuarios()">Filtrar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Login/Nome</th>
+            <th>Perfil</th>
+            <th>Criado em</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="usuariosBody"></tbody>
+      </table>
+    </div>
+
+    <p id="emptyMessage" class="empty-state" style="display:none;">Nenhum usuário cadastrado.</p>
+  </div>
+
+  <script>
+    async function carregarUsuarios() {
+      const filtro = document.getElementById('filtroUsuario').value.trim();
+      const url = `/usuarios?nome=${encodeURIComponent(filtro)}`;
+
+      try {
+        const res = await apiFetch(url);
+        const usuarios = await lerResposta(res);
+
+        const tbody = document.getElementById('usuariosBody');
+        const emptyMessage = document.getElementById('emptyMessage');
+        tbody.innerHTML = '';
+
+        if (usuarios.length === 0) {
+          emptyMessage.style.display = 'block';
+          return;
+        }
+
+        emptyMessage.style.display = 'none';
+
+        usuarios.forEach(u => {
+          const tr = document.createElement('tr');
+          const ehAtual = Number(usuarioLogado()?.id) === Number(u.id);
+          tr.innerHTML = `
+            <td>${u.id}</td>
+            <td>${u.usuario}${ehAtual ? ' <span class="tag">você</span>' : ''}</td>
+            <td><span class="role ${u.perfil}">${perfilTexto(u.perfil)}</span></td>
+            <td>${formatarDataHora(u.criado_em)}</td>
+            <td>
+              <button class="btn-danger" onclick="excluirUsuario(${u.id})" ${ehAtual ? 'disabled title="Não é possível excluir o próprio usuário"' : ''}>Excluir</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function excluirUsuario(id) {
+      const confirmado = await confirmarAcao('Tem certeza que deseja excluir este usuário?', 'Excluir usuário');
+      if (!confirmado) return;
+
+      try {
+        const res = await apiFetch(`/usuarios/${id}`, { method: 'DELETE' });
+        await lerResposta(res);
+        mostrarMensagem('Usuário excluído com sucesso!', 'sucesso');
+        carregarUsuarios();
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    document.getElementById('filtroUsuario').addEventListener('input', carregarUsuarios);
+    carregarUsuarios();
+  </script>
+</body>
+</html>

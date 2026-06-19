@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="auth-page">
+  <section class="auth-shell">
+    <div class="brand-panel">
+      <span class="brand-icon">+</span>
+      <h1>Agenda Médica</h1>
+      <p>Gerencie consultas, pacientes, médicos e acessos administrativos em um só lugar.</p>
+    </div>
+
+    <form id="formLogin" class="card login-card">
+      <h2>Acessar sistema</h2>
+      <p class="muted">Entre com seu usuário e senha.</p>
+
+      <label for="usuario">Usuário</label>
+      <input type="text" id="usuario" placeholder="Digite seu usuário" required />
+
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" placeholder="Digite sua senha" required />
+
+      <button type="submit">Entrar</button>
+      <button type="button" class="btn-secondary" onclick="window.location.href='cadastroUsuario.html'">Criar primeiro acesso</button>
+
+      <p id="msgErro" class="msg-error"></p>
+    </form>
+  </section>
+
+  <script src="app.js"></script>
+  <script>
+    if (usuarioLogado()) {
+      window.location.href = 'dashboard.html';
+    }
+
+    async function ajustarBotaoCadastro() {
+      try {
+        const res = await fetch(`${API_URL}/auth/primeiro-usuario`);
+        const data = await lerResposta(res);
+        const btn = document.querySelector('.btn-secondary');
+        btn.textContent = data.primeiroUsuario ? 'Criar primeiro administrador' : 'Cadastro restrito ao admin';
+      } catch {
+        // Se o servidor ainda estiver subindo, mantém o texto padrão.
+      }
+    }
+
+    document.getElementById('formLogin').addEventListener('submit', async e => {
+      e.preventDefault();
+
+      const usuario = document.getElementById('usuario').value.trim();
+      const senha = document.getElementById('senha').value;
+      const msgErro = document.getElementById('msgErro');
+      msgErro.textContent = '';
+
+      try {
+        const res = await fetch(`${API_URL}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario, senha })
+        });
+
+        const data = await lerResposta(res);
+        salvarSessao(data.token, data.usuario);
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        msgErro.textContent = err.message;
+      }
+    });
+
+    ajustarBotaoCadastro();
+  </script>
+</body>
+</html>

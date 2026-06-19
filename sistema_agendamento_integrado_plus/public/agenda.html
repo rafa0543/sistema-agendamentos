@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agenda do Dia - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script src="app.js"></script>
+  <script>protegerPagina();</script>
+  <script src="layout.js"></script>
+
+  <div class="container">
+    <div class="page-title">
+      <div>
+        <h2>Agenda do Dia</h2>
+        <p>Visualize a rotina diária da clínica organizada por horário.</p>
+      </div>
+      <button class="btn-small" onclick="window.location.href='agendamento.html'">Nova Consulta</button>
+    </div>
+
+    <div class="filter-grid agenda-filter">
+      <div>
+        <label for="dataAgenda">Data da agenda</label>
+        <input type="date" id="dataAgenda" />
+      </div>
+      <div>
+        <label for="statusAgenda">Status</label>
+        <select id="statusAgenda">
+          <option value="">Todos</option>
+          <option value="Agendada">Agendada</option>
+          <option value="Realizada">Realizada</option>
+          <option value="Cancelada">Cancelada</option>
+          <option value="Faltou">Faltou</option>
+        </select>
+      </div>
+      <button onclick="carregarAgenda()">Carregar Agenda</button>
+    </div>
+
+    <section class="panel">
+      <div class="section-title">
+        <div>
+          <h3 id="tituloAgenda">Consultas do dia</h3>
+          <p id="subtituloAgenda">Selecione uma data para consultar a agenda.</p>
+        </div>
+      </div>
+
+      <div id="agendaContainer" class="agenda-list"></div>
+      <p id="agendaVazia" class="empty-state" style="display:none;">Nenhuma consulta encontrada para esta data.</p>
+    </section>
+  </div>
+
+  <script>
+    document.getElementById('dataAgenda').value = hojeISO();
+
+    async function carregarAgenda() {
+      const data = document.getElementById('dataAgenda').value;
+      const status = document.getElementById('statusAgenda').value;
+      const params = new URLSearchParams({ data });
+      if (status) params.set('status', status);
+
+      try {
+        const res = await apiFetch(`/agenda?${params.toString()}`);
+        const consultas = await lerResposta(res);
+
+        const container = document.getElementById('agendaContainer');
+        const vazio = document.getElementById('agendaVazia');
+        const titulo = document.getElementById('tituloAgenda');
+        const subtitulo = document.getElementById('subtituloAgenda');
+
+        titulo.textContent = `Agenda de ${formatarData(data)}`;
+        subtitulo.textContent = `${consultas.length} consulta(s) encontrada(s).`;
+        container.innerHTML = '';
+
+        if (consultas.length === 0) {
+          vazio.style.display = 'block';
+          return;
+        }
+
+        vazio.style.display = 'none';
+        container.innerHTML = consultas.map(c => consultaCardHTML(c, { horarioGrande: true })).join('');
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function alterarStatusConsulta(id, status) {
+      const confirmado = await confirmarAcao(`Deseja alterar o status da consulta para "${status}"?`, 'Alterar status');
+      if (!confirmado) return;
+
+      try {
+        const res = await apiFetch(`/consultas/${id}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const data = await lerResposta(res);
+        mostrarMensagem(data.message, 'sucesso');
+        carregarAgenda();
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    document.getElementById('dataAgenda').addEventListener('change', carregarAgenda);
+    document.getElementById('statusAgenda').addEventListener('change', carregarAgenda);
+    carregarAgenda();
+  </script>
+</body>
+</html>

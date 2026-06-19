@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Médicos - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script src="app.js"></script>
+  <script>protegerPagina();</script>
+  <script src="layout.js"></script>
+
+  <div class="container">
+    <div class="page-title">
+      <div>
+        <h2>Médicos</h2>
+        <p>Cadastre profissionais com CRM único e especialidade.</p>
+      </div>
+    </div>
+
+    <form id="formMedico" class="form-grid elevated-form">
+      <div>
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" name="nome" required />
+      </div>
+
+      <div>
+        <label for="crm">CRM</label>
+        <input type="text" id="crm" name="crm" required />
+      </div>
+
+      <div class="full">
+        <label for="especialidade">Especialidade</label>
+        <input type="text" id="especialidade" name="especialidade" required />
+      </div>
+
+      <div class="full">
+        <button type="submit">Cadastrar Médico</button>
+      </div>
+    </form>
+
+    <div class="section-title">
+      <div>
+        <h3>Médicos Cadastrados</h3>
+        <p>Você pode buscar por nome, CRM ou especialidade.</p>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <div>
+        <label for="filtroMedico">Buscar</label>
+        <input type="text" id="filtroMedico" placeholder="Digite nome, CRM ou especialidade" />
+      </div>
+      <button onclick="carregarMedicos()">Filtrar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>CRM</th>
+            <th>Especialidade</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="medicosBody"></tbody>
+      </table>
+    </div>
+
+    <p id="emptyMessage" class="empty-state" style="display:none;">Nenhum médico cadastrado.</p>
+  </div>
+
+  <script>
+    async function carregarMedicos() {
+      const filtro = document.getElementById('filtroMedico').value.trim();
+      const url = `/medicos?nome=${encodeURIComponent(filtro)}`;
+
+      try {
+        const res = await apiFetch(url);
+        const medicos = await lerResposta(res);
+
+        const tbody = document.getElementById('medicosBody');
+        const emptyMessage = document.getElementById('emptyMessage');
+        tbody.innerHTML = '';
+
+        if (medicos.length === 0) {
+          emptyMessage.style.display = 'block';
+          return;
+        }
+
+        emptyMessage.style.display = 'none';
+
+        medicos.forEach(m => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${m.nome}</td>
+            <td>${m.crm}</td>
+            <td>${m.especialidade || '-'}</td>
+            <td><button class="btn-danger" onclick="excluirMedico(${m.id})">Excluir</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function excluirMedico(id) {
+      const confirmado = await confirmarAcao('Tem certeza que deseja excluir este médico?', 'Excluir médico');
+      if (!confirmado) return;
+
+      try {
+        const res = await apiFetch(`/medicos/${id}`, { method: 'DELETE' });
+        await lerResposta(res);
+        mostrarMensagem('Médico excluído com sucesso!', 'sucesso');
+        carregarMedicos();
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    document.getElementById('formMedico').addEventListener('submit', async e => {
+      e.preventDefault();
+
+      const data = {
+        nome: e.target.nome.value,
+        crm: e.target.crm.value,
+        especialidade: e.target.especialidade.value
+      };
+
+      try {
+        const res = await apiFetch('/medicos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        await lerResposta(res);
+        mostrarMensagem('Médico cadastrado com sucesso!', 'sucesso');
+        e.target.reset();
+        carregarMedicos();
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    });
+
+    document.getElementById('filtroMedico').addEventListener('input', carregarMedicos);
+    carregarMedicos();
+  </script>
+</body>
+</html>

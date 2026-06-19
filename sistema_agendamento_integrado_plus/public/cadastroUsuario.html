@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastro de Usuário - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="auth-page">
+  <section class="auth-shell single">
+    <form id="formCadastro" class="card login-card wide-card">
+      <h2 id="tituloTela">Cadastrar Usuário</h2>
+      <p id="descricaoTela" class="muted"></p>
+
+      <label for="usuario">Login/Nome do funcionário</label>
+      <input type="text" id="usuario" placeholder="Ex.: recepcao" required />
+
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" placeholder="Mínimo 4 caracteres" required />
+
+      <label for="confirmarSenha">Confirmar senha</label>
+      <input type="password" id="confirmarSenha" placeholder="Repita a senha" required />
+
+      <div id="campoPerfil" style="display:none;">
+        <label for="perfil">Perfil de acesso</label>
+        <select id="perfil">
+          <option value="funcionario">Funcionário</option>
+          <option value="admin">Administrador</option>
+        </select>
+        <p class="hint">Funcionário não consegue cadastrar outros usuários. Administrador consegue gerenciar acessos.</p>
+      </div>
+
+      <button type="submit" id="btnCadastrar">Cadastrar</button>
+      <button type="button" class="btn-secondary" id="btnVoltar">Voltar</button>
+
+      <p id="msgErro" class="msg-error"></p>
+      <p id="msgSucesso" class="msg-success"></p>
+    </form>
+  </section>
+
+  <script src="app.js"></script>
+  <script>
+    let primeiroUsuario = false;
+
+    async function iniciarTela() {
+      const msgErro = document.getElementById('msgErro');
+      msgErro.textContent = '';
+
+      try {
+        const res = await fetch(`${API_URL}/auth/primeiro-usuario`);
+        const data = await lerResposta(res);
+        primeiroUsuario = data.primeiroUsuario;
+
+        const logado = usuarioLogado();
+
+        if (primeiroUsuario) {
+          document.getElementById('tituloTela').textContent = 'Criar primeiro administrador';
+          document.getElementById('descricaoTela').textContent = 'Como ainda não existe usuário no sistema, este primeiro cadastro será administrador.';
+          document.getElementById('btnVoltar').onclick = () => window.location.href = 'index.html';
+          return;
+        }
+
+        if (!logado) {
+          document.getElementById('tituloTela').textContent = 'Cadastro restrito';
+          document.getElementById('descricaoTela').textContent = 'Novos funcionários só podem ser cadastrados por um administrador logado.';
+          document.getElementById('formCadastro').querySelectorAll('input, select, button[type="submit"]').forEach(el => el.disabled = true);
+          document.getElementById('btnVoltar').onclick = () => window.location.href = 'index.html';
+          return;
+        }
+
+        if (!isAdmin()) {
+          mostrarMensagem('Somente administradores podem cadastrar novos funcionários.', 'erro');
+          setTimeout(() => window.location.href = 'dashboard.html', 800);
+          return;
+        }
+
+        document.getElementById('tituloTela').textContent = 'Cadastrar funcionário';
+        document.getElementById('descricaoTela').textContent = 'Área administrativa para criar usuários de acesso ao sistema.';
+        document.getElementById('campoPerfil').style.display = 'block';
+        document.getElementById('btnVoltar').onclick = () => window.location.href = 'usuarios.html';
+      } catch (err) {
+        msgErro.textContent = err.message;
+      }
+    }
+
+    document.getElementById('formCadastro').addEventListener('submit', async e => {
+      e.preventDefault();
+
+      const usuario = document.getElementById('usuario').value.trim();
+      const senha = document.getElementById('senha').value;
+      const confirmarSenha = document.getElementById('confirmarSenha').value;
+      const perfil = primeiroUsuario ? 'admin' : document.getElementById('perfil').value;
+      const msgErro = document.getElementById('msgErro');
+      const msgSucesso = document.getElementById('msgSucesso');
+      msgErro.textContent = '';
+      msgSucesso.textContent = '';
+
+      if (senha !== confirmarSenha) {
+        msgErro.textContent = 'As senhas não coincidem.';
+        return;
+      }
+
+      try {
+        const res = await apiFetch('/usuarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario, senha, perfil })
+        });
+
+        const data = await lerResposta(res);
+        msgSucesso.textContent = data.message;
+        e.target.reset();
+
+        setTimeout(() => {
+          window.location.href = primeiroUsuario ? 'index.html' : 'usuarios.html';
+        }, 700);
+      } catch (err) {
+        msgErro.textContent = err.message;
+      }
+    });
+
+    iniciarTela();
+  </script>
+</body>
+</html>

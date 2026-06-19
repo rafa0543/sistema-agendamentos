@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agendamento de Consultas - Sistema de Agendamento</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <script src="app.js"></script>
+  <script>protegerPagina();</script>
+  <script src="layout.js"></script>
+
+  <div class="container">
+    <div class="page-title">
+      <div>
+        <h2>Agendamento de Consultas</h2>
+        <p>Registre paciente, médico, horário, motivo, sintomas e observações da triagem.</p>
+      </div>
+    </div>
+
+    <div class="info-box">
+      O sistema bloqueia conflito de horário para o mesmo médico e para o mesmo paciente quando a consulta ainda está ativa.
+    </div>
+
+    <form id="formConsulta" class="form-grid elevated-form">
+      <div>
+        <label for="pacienteId">Paciente</label>
+        <select id="pacienteId" required>
+          <option value="">Selecione o paciente</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="medicoId">Médico</label>
+        <select id="medicoId" required>
+          <option value="">Selecione o médico</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="dataHora">Data e Hora</label>
+        <input type="datetime-local" id="dataHora" required />
+      </div>
+
+      <div>
+        <label for="motivo">Motivo da consulta</label>
+        <input type="text" id="motivo" maxlength="150" placeholder="Ex.: febre, retorno, dor de cabeça, exames" />
+      </div>
+
+      <div class="full">
+        <label>Sintomas relatados</label>
+        <div class="symptom-grid">
+          <label><input type="checkbox" value="Febre"> Febre</label>
+          <label><input type="checkbox" value="Dor de cabeça"> Dor de cabeça</label>
+          <label><input type="checkbox" value="Pressão alta"> Pressão alta</label>
+          <label><input type="checkbox" value="Dor no peito"> Dor no peito</label>
+          <label><input type="checkbox" value="Falta de ar"> Falta de ar</label>
+          <label><input type="checkbox" value="Tontura"> Tontura</label>
+          <label><input type="checkbox" value="Náusea"> Náusea</label>
+          <label><input type="checkbox" value="Retorno médico"> Retorno médico</label>
+          <label><input type="checkbox" value="Exames"> Exames</label>
+        </div>
+      </div>
+
+      <div class="full">
+        <label for="outrosSintomas">Outros sintomas</label>
+        <textarea id="outrosSintomas" rows="3" placeholder="Descreva outros sintomas informados pelo paciente"></textarea>
+      </div>
+
+      <div class="full">
+        <label for="observacoes">Observações da recepção/triagem</label>
+        <textarea id="observacoes" rows="4" placeholder="Ex.: paciente relata pressão alta recente, trouxe exames, retorno solicitado pelo médico..."></textarea>
+      </div>
+
+      <div class="full">
+        <button type="submit">Agendar Consulta</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    async function carregarPacientes() {
+      const select = document.getElementById('pacienteId');
+      select.innerHTML = '<option value="">Selecione o paciente</option>';
+
+      try {
+        const res = await apiFetch('/pacientes');
+        const pacientes = await lerResposta(res);
+
+        pacientes.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.nome} - CPF: ${formatarCPF(p.cpf)}`;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    async function carregarMedicos() {
+      const select = document.getElementById('medicoId');
+      select.innerHTML = '<option value="">Selecione o médico</option>';
+
+      try {
+        const res = await apiFetch('/medicos');
+        const medicos = await lerResposta(res);
+
+        medicos.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = `${m.nome} (${m.especialidade}) - CRM: ${m.crm}`;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    }
+
+    function converterDataHoraParaMySQL(valor) {
+      return valor.replace('T', ' ') + ':00';
+    }
+
+    function coletarSintomas() {
+      const marcados = Array.from(document.querySelectorAll('.symptom-grid input:checked')).map(input => input.value);
+      const outros = document.getElementById('outrosSintomas').value.trim();
+      if (outros) marcados.push(outros);
+      return marcados.join('; ');
+    }
+
+    document.getElementById('formConsulta').addEventListener('submit', async e => {
+      e.preventDefault();
+
+      const pacienteId = document.getElementById('pacienteId').value;
+      const medicoId = document.getElementById('medicoId').value;
+      const dataHoraCampo = document.getElementById('dataHora').value;
+      const motivo = document.getElementById('motivo').value.trim();
+      const sintomas = coletarSintomas();
+      const observacoes = document.getElementById('observacoes').value.trim();
+
+      if (!dataHoraCampo) {
+        mostrarMensagem('Informe a data e hora da consulta.', 'erro');
+        return;
+      }
+
+      const dataHora = converterDataHoraParaMySQL(dataHoraCampo);
+
+      try {
+        const res = await apiFetch('/consultas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pacienteId, medicoId, dataHora, motivo, sintomas, observacoes })
+        });
+
+        await lerResposta(res);
+        mostrarMensagem('Consulta agendada com sucesso!', 'sucesso');
+        setTimeout(() => window.location.href = 'dashboard.html', 700);
+      } catch (err) {
+        mostrarMensagem(err.message, 'erro');
+      }
+    });
+
+    carregarPacientes();
+    carregarMedicos();
+  </script>
+</body>
+</html>
